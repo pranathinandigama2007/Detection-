@@ -4,7 +4,7 @@ color 0a
 cd /d "%~dp0"
 
 echo ===================================================
-echo     DECS ROBUST & SMART ENVIRONMENT SETUP
+echo     DECS ROBUST ^& SMART ENVIRONMENT SETUP
 echo ===================================================
 echo [*] Project folder: %CD%
 echo.
@@ -124,6 +124,21 @@ if errorlevel 1 (
     echo [ERROR] A core dependency failed to import inside the venv.
     pause
     exit /b 1
+)
+
+echo.
+echo [*] Checking optional wired scrcpy / ADB tools...
+where adb >nul 2>&1
+if errorlevel 1 (
+    echo [INFO] adb not in PATH (wired USB-C auto-scan will use fallback/wireless if absent).
+) else (
+    echo [OK] adb found.
+)
+where scrcpy >nul 2>&1
+if errorlevel 1 (
+    echo [INFO] scrcpy not in PATH (wired USB-C mode can still use direct capture/ADB bridge if configured).
+) else (
+    echo [OK] scrcpy found.
 )
 
 echo.

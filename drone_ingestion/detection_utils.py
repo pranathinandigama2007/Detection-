@@ -15,6 +15,7 @@ import socket
 import time
 import urllib.request
 import json
+import threading
 import torch
 import torchvision
 from ultralytics import YOLO
@@ -43,7 +44,20 @@ def get_live_coordinates():
         return 17.0253, 81.7779
 
 HOST_IP = get_local_ip()
-DEFAULT_LAT, DEFAULT_LON = get_live_coordinates()
+# Static defaults at import time (no blocking network call on startup);
+# a background thread refines them from the public IP a moment later.
+DEFAULT_LAT, DEFAULT_LON = 17.0253, 81.7779
+
+
+def _refresh_default_location():
+    global DEFAULT_LAT, DEFAULT_LON
+    try:
+        DEFAULT_LAT, DEFAULT_LON = get_live_coordinates()
+    except Exception:
+        pass
+
+
+threading.Thread(target=_refresh_default_location, daemon=True, name="decs-geoip").start()
 DEFAULT_ALTITUDE_METERS = 50.0
 DEFAULT_HEADING_DEG = 0.0
 
@@ -93,12 +107,27 @@ class HighPerformanceDetector:
         self.model = YOLO(selected_model)
 
         if self.device == "cpu":
-            torch.set_num_threads(min(4, os.cpu_count() or 4))
+            # leave CPU for capture/ffmpeg/encode: starving them is what shows up as lag
+            torch.set_num_threads(max(2, (os.cpu_count() or 4) // 2))
+            try:
+                cv2.setNumThreads(2)
+            except Exception:
+                pass
+
+        # Warm-up so the first live frame doesn't stall on lazy init.
+        try:
+            self.model.predict(source=np.zeros((640, 640, 3), np.uint8), imgsz=640,
+                               device=self.device, verbose=False)
+        except Exception as exc:
+            print(f"[AI ENGINE] warm-up skipped: {exc}")
 
         # Precision Target Lock System -- keypoint + homography based (see
         # set_target_lock / _locate_target below). This does NOT depend on
         # YOLO's fixed COCO class list, so it works for ANY object, not just
         # the 80 classes YOLO already knows.
+        # Guards all target-lock state: the API thread calls set/clear while the
+        # inference thread is inside detect().
+        self._lock = threading.RLock()
         self.target_locked = False
         self.target_label = "LOCKED TARGET"
         self.ref_gray = None
@@ -128,6 +157,10 @@ class HighPerformanceDetector:
         self.target_memory_ttl_seconds = 0.6
 
     def set_target_lock(self, reference_img_bytes: bytes, filename: str = "Target"):
+        with self._lock:
+            return self._set_target_lock(reference_img_bytes, filename)
+
+    def _set_target_lock(self, reference_img_bytes, filename):
         try:
             nparr = np.frombuffer(reference_img_bytes, np.uint8)
             ref_img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
@@ -175,6 +208,10 @@ class HighPerformanceDetector:
             return False, str(e)
 
     def clear_target_lock(self):
+        with self._lock:
+            self._clear_target_lock()
+
+    def _clear_target_lock(self):
         self.target_locked = False
         self.ref_gray = None
         self.ref_keypoints = None
@@ -261,6 +298,54 @@ class HighPerformanceDetector:
         # verification instead of color/histogram heuristics.
         return 0.0
 
+    def _detect_target(self, proc_frame, rot, w, h):
+        frame_gray = cv2.cvtColor(proc_frame, cv2.COLOR_BGR2GRAY)
+        match = self._locate_target(frame_gray)
+
+        now = time.time()
+        if match is not None:
+            x1, y1, x2, y2, confidence = match
+            self.last_target_box = [x1, y1, x2, y2]
+            self.last_target_conf = confidence
+            self.last_target_time = now
+        elif self.last_target_box is not None and (now - self.last_target_time) < self.target_memory_ttl_seconds:
+            # Brief tracking-continuity: reuse the last confirmed box for
+            # a fraction of a second so a single missed frame doesn't
+            # make the box flicker off, but let it disappear quickly if
+            # the target is genuinely gone rather than lingering forever.
+            x1, y1, x2, y2 = self.last_target_box
+            confidence = self.last_target_conf
+        else:
+            return []
+
+        # Un-rotate the box back into the original (unrotated) frame's
+        # coordinate space -- same transform used for regular detections
+        # below, applied here to a single box instead of a whole list.
+        if rot == 90:
+            ux1, uy1, ux2, uy2 = y1, h - x2, y2, h - x1
+        elif rot == 180:
+            ux1, uy1, ux2, uy2 = w - x2, h - y2, w - x1, h - y1
+        elif rot == 270:
+            ux1, uy1, ux2, uy2 = w - y2, x1, w - y1, x2
+        else:
+            ux1, uy1, ux2, uy2 = x1, y1, x2, y2
+
+        ux1 = max(0, min(w, min(ux1, ux2)))
+        uy1 = max(0, min(h, min(uy1, uy2)))
+        ux2 = max(0, min(w, max(ux1, ux2)))
+        uy2 = max(0, min(h, max(uy1, uy2)))
+
+        return [{
+            "class_name": self.target_label,
+            "category": "CUSTOM",
+            "confidence": round(float(confidence), 2),
+            "x1": int(ux1),
+            "y1": int(uy1),
+            "x2": int(ux2),
+            "y2": int(uy2),
+            "engine": "DECS_TARGET_LOCK"
+        }]
+
     def detect(self, frame, input_size=416, active_category="ALL", orientation_deg=0):
         h, w = frame.shape[:2]
 
@@ -282,53 +367,10 @@ class HighPerformanceDetector:
         # coincidental matches against people/laptops/etc.) and faster (one
         # ORB pass instead of a YOLO forward pass + per-candidate scoring).
         # ------------------------------------------------------------------
-        if self.target_locked:
-            frame_gray = cv2.cvtColor(proc_frame, cv2.COLOR_BGR2GRAY)
-            match = self._locate_target(frame_gray)
-
-            now = time.time()
-            if match is not None:
-                x1, y1, x2, y2, confidence = match
-                self.last_target_box = [x1, y1, x2, y2]
-                self.last_target_conf = confidence
-                self.last_target_time = now
-            elif self.last_target_box is not None and (now - self.last_target_time) < self.target_memory_ttl_seconds:
-                # Brief tracking-continuity: reuse the last confirmed box for
-                # a fraction of a second so a single missed frame doesn't
-                # make the box flicker off, but let it disappear quickly if
-                # the target is genuinely gone rather than lingering forever.
-                x1, y1, x2, y2 = self.last_target_box
-                confidence = self.last_target_conf
-            else:
-                return []
-
-            # Un-rotate the box back into the original (unrotated) frame's
-            # coordinate space -- same transform used for regular detections
-            # below, applied here to a single box instead of a whole list.
-            if rot == 90:
-                ux1, uy1, ux2, uy2 = y1, h - x2, y2, h - x1
-            elif rot == 180:
-                ux1, uy1, ux2, uy2 = w - x2, h - y2, w - x1, h - y1
-            elif rot == 270:
-                ux1, uy1, ux2, uy2 = w - y2, x1, w - y1, x2
-            else:
-                ux1, uy1, ux2, uy2 = x1, y1, x2, y2
-
-            ux1 = max(0, min(w, min(ux1, ux2)))
-            uy1 = max(0, min(h, min(uy1, uy2)))
-            ux2 = max(0, min(w, max(ux1, ux2)))
-            uy2 = max(0, min(h, max(uy1, uy2)))
-
-            return [{
-                "class_name": self.target_label,
-                "category": "CUSTOM",
-                "confidence": round(float(confidence), 2),
-                "x1": int(ux1),
-                "y1": int(uy1),
-                "x2": int(ux2),
-                "y2": int(uy2),
-                "engine": "DECS_TARGET_LOCK"
-            }]
+        with self._lock:
+            locked = self.target_locked
+            if locked:
+                return self._detect_target(proc_frame, rot, w, h)
 
         # ------------------------------------------------------------------
         # REGULAR MULTI-CATEGORY DETECTION MODE -- unchanged.
@@ -340,6 +382,8 @@ class HighPerformanceDetector:
             imgsz=input_size,
             conf=conf_thresh,
             iou=0.45,
+            max_det=60,
+            agnostic_nms=True,
             device=self.device,
             verbose=False,
             half=True if self.device == "cuda" else False
@@ -481,8 +525,8 @@ def draw_and_package(frame, final_targets, drone_telemetry=None):
         label_text = f"{cls_name} {int(conf * 100)}%"
         
         # --- ENLARGED TEXT & BADGE SETTINGS ---
-        font_scale = 1  # Increased from 0.45 to 0.8 for significantly larger text
-        font_thickness = 2 # Increased from 1 to 2 for extra legibility
+        font_scale = max(0.45, min(0.9, w / 1100.0))
+        font_thickness = 1 if w < 700 else 2
         (tw, th), baseline = cv2.getTextSize(label_text, font, font_scale, font_thickness)
         
         padding = 6

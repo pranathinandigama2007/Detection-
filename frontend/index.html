@@ -1,77 +1,213 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DECS Tactical C2 Radar</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
-        body { background: #070a12; color: #f1f5f9; display: flex; flex-direction: column; height: 100vh; overflow: hidden; user-select: none; }
-        
-        header { 
-            background: #0f172a; 
-            padding: 6px 14px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: space-between; 
-            border-bottom: 2px solid #0284c7; 
-            z-index: 100;
-            height: 52px;
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
         }
-        .title { font-size: 1.1rem; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px; letter-spacing: 0.05em; white-space: nowrap; }
-        .controls { display: flex; gap: 6px; align-items: center; }
-        
-        select, input { 
-            background: #1e293b; 
-            border: 1px solid #334155; 
-            color: #fff; 
-            padding: 5px 8px; 
-            border-radius: 4px; 
-            font-size: 0.80rem; 
+
+        body {
+            background: #070a12;
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        header {
+            background: #0f172a;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            border-bottom: 1px solid #1e293b;
+            z-index: 100;
+            height: 46px;
+            flex-shrink: 0;
+        }
+
+        .title {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        .header-status-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1;
+            justify-content: flex-end;
+        }
+
+        .stream-control-bar {
+            background: #0b1324;
+            border-bottom: 2px solid #0284c7;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            z-index: 95;
+            flex-shrink: 0;
+        }
+
+        .stream-inputs-cluster {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 240px;
+        }
+
+        .stream-actions-cluster {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        select,
+        input {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #fff;
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 0.80rem;
             outline: none;
         }
-        select { font-weight: 600; color: #38bdf8; cursor: pointer; }
-        select:focus, input:focus { border-color: #38bdf8; }
+
+        select {
+            font-weight: 600;
+            color: #38bdf8;
+            cursor: pointer;
+        }
+
+        select:focus,
+        input:focus {
+            border-color: #38bdf8;
+        }
 
         .source-select {
             color: #38bdf8;
             border-color: #0284c7;
             background: #081a30;
             font-weight: 700;
+            max-width: 260px;
         }
 
-        button { 
-            background: #0284c7; 
-            color: white; 
-            border: none; 
-            padding: 5px 12px; 
-            border-radius: 4px; 
-            font-weight: 600; 
-            font-size: 0.80rem; 
-            cursor: pointer; 
-            transition: all 0.2s; 
+        .mode-pill {
+            background: #0c233a;
+            color: #7dd3fc;
+            border: 1px solid #0369a1;
+            font-size: 0.70rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: monospace;
             white-space: nowrap;
         }
-        button:hover { background: #0369a1; }
-        button.disconnect { background: #ef4444; }
-        button.disconnect:hover { background: #dc2626; }
 
-        .badge { 
-            background: #064e3b; 
-            color: #6ee7b7; 
-            font-size: 0.72rem; 
-            padding: 3px 8px; 
-            border-radius: 9999px; 
+        .notify-banner {
+            background: #0b192c;
+            color: #bae6fd;
+            border: 1px solid #0284c7;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 4px;
+            max-width: 380px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .notify-banner.warn {
+            background: #2a1b07;
+            color: #fde68a;
+            border-color: #d97706;
+        }
+
+        .notify-banner.ok {
+            background: #052e23;
+            color: #6ee7b7;
+            border-color: #059669;
+        }
+
+        button {
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 0.80rem;
+            cursor: pointer;
+            transition: all 0.12s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        button.auto-btn {
+            background: #0f766e;
+        }
+
+        button.auto-btn:hover {
+            background: #0d9488;
+        }
+
+        button.disconnect {
+            background: #ef4444;
+        }
+
+        button.disconnect:hover {
+            background: #dc2626;
+        }
+
+        .badge {
+            background: #064e3b;
+            color: #6ee7b7;
+            font-size: 0.72rem;
+            padding: 3px 8px;
+            border-radius: 9999px;
             font-family: monospace;
             border: 1px solid #059669;
             display: flex;
             align-items: center;
             gap: 5px;
+            white-space: nowrap;
         }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
 
-        /* Top Action Ribbon for Aspect Ratio & Crop Customization */
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+
         .top-action-ribbon {
             background: #090e1a;
             border-bottom: 1px solid #1e293b;
@@ -79,80 +215,329 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 10px;
+            flex-wrap: wrap;
             z-index: 90;
+            flex-shrink: 0;
         }
-        .ribbon-group { display: flex; align-items: center; gap: 6px; }
-        .ribbon-label { font-size: 0.70rem; font-weight: 800; color: #94a3b8; letter-spacing: 0.05em; }
+
+        .ribbon-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .ribbon-label {
+            font-size: 0.70rem;
+            font-weight: 800;
+            color: #94a3b8;
+            letter-spacing: 0.05em;
+        }
+
         .btn-crop-preset {
-            background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 3px 8px; font-size: 0.72rem; font-weight: 700; border-radius: 3px; cursor: pointer;
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 3px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border-radius: 3px;
+            cursor: pointer;
         }
-        .btn-crop-preset:hover, .btn-crop-preset.active { background: #f59e0b; color: #000; border-color: #d97706; }
-        .slider-control { display: flex; align-items: center; gap: 5px; font-size: 0.70rem; color: #94a3b8; font-weight: 600; }
-        .slider-control input[type=range] { width: 75px; padding: 0; cursor: pointer; }
 
-        /* Workspace Grid */
-        main { display: flex; flex: 1; height: calc(100vh - 86px); background: #000; overflow: hidden; position: relative; }
-        .video-stage { position: relative; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: 1; min-width: 320px; height: 100%; }
-        .resizer { width: 8px; cursor: col-resize; background: #1e293b; border-left: 1px solid #334155; border-right: 1px solid #334155; z-index: 50; }
-        .resizer:hover, .resizer.dragging { background: #0284c7; }
+        .btn-crop-preset:hover,
+        .btn-crop-preset.active {
+            background: #f59e0b;
+            color: #000;
+            border-color: #d97706;
+        }
 
-        .viewport-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; }
-        #video-canvas { width: 100% !important; height: 100% !important; object-fit: fill !important; display: none; transition: transform 0.1s ease-out; }
+        .slider-control {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.70rem;
+            color: #94a3b8;
+            font-weight: 600;
+        }
 
-        .hud-overlay-banner { position: absolute; top: 10px; left: 10px; background: rgba(15, 23, 42, 0.90); border: 1px solid #0284c7; padding: 5px 10px; border-radius: 4px; font-size: 0.70rem; font-family: monospace; color: #38bdf8; pointer-events: none; z-index: 10; }
+        .slider-control input[type=range] {
+            width: 75px;
+            padding: 0;
+            cursor: pointer;
+        }
 
-        .right-sidebar { width: 380px; min-width: 280px; max-width: 650px; display: flex; flex-direction: column; background: #0f172a; overflow: hidden; height: 100%; }
-        .map-container { height: 42%; position: relative; border-bottom: 2px solid #1e293b; }
-        #map { width: 100%; height: 100%; }
+        main {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            background: #000;
+            overflow: hidden;
+            position: relative;
+        }
 
-        .category-stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 10px; background: #111827; border-bottom: 1px solid #1e293b; }
-        .stat-pill { background: #1e293b; padding: 4px 6px; border-radius: 4px; text-align: center; font-size: 0.70rem; font-weight: 700; }
-        .stat-pill.human { border-left: 3px solid #00ff80; color: #86efac; }
-        .stat-pill.animal { border-left: 3px solid #00d7ff; color: #7dd3fc; }
-        .stat-pill.object { border-left: 3px solid #a855f7; color: #d8b4fe; }
+        .video-stage {
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex: 1;
+            min-width: 320px;
+            height: 100%;
+        }
 
-        .targets-panel { flex: 1; padding: 8px 10px; overflow-y: auto; display: flex; flex-direction: column; }
-        .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #1e293b; }
-        .panel-header h4 { color: #94a3b8; font-size: 0.78rem; letter-spacing: 0.05em; }
+        .resizer {
+            width: 8px;
+            cursor: col-resize;
+            background: #1e293b;
+            border-left: 1px solid #334155;
+            border-right: 1px solid #334155;
+            z-index: 50;
+        }
 
-        .target-card { background: #1e293b; padding: 8px 10px; border-radius: 4px; margin-bottom: 5px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; }
-        .target-card.human { border-left: 4px solid #00ff80; }
-        .target-card.animal { border-left: 4px solid #00d7ff; }
-        .target-card.object { border-left: 4px solid #a855f7; }
+        .resizer:hover,
+        .resizer.dragging {
+            background: #0284c7;
+        }
 
-        .cat-tag { font-size: 0.65rem; padding: 2px 5px; border-radius: 3px; text-transform: uppercase; font-weight: 800; margin-right: 6px; }
-        .tag-human { background: rgba(0, 255, 128, 0.2); color: #00ff80; }
-        .tag-animal { background: rgba(0, 215, 255, 0.2); color: #00d7ff; }
-        .tag-object { background: rgba(168, 85, 247, 0.2); color: #a855f7; }
+        .viewport-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
 
-        .target-meta { display: flex; flex-direction: column; gap: 2px; }
-        .target-coords { color: #94a3b8; font-size: 0.70rem; font-family: monospace; }
-        .target-conf { font-weight: 800; font-size: 0.90rem; }
+        #video-canvas {
+            max-width: 100%;
+            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+            transition: transform 0.06s ease-out;
+        }
+
+        #pip-box {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            width: 220px;
+            display: none;
+            z-index: 30;
+            background: rgba(2, 6, 23, 0.92);
+            border: 1px solid #0284c7;
+            border-radius: 6px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+        #pip-box .pip-title {
+            font: 600 0.62rem/1 monospace;
+            letter-spacing: 0.06em;
+            color: #38bdf8;
+            padding: 4px 8px;
+            display: flex;
+            justify-content: space-between;
+            background: rgba(15, 23, 42, 0.95);
+            cursor: pointer;
+            user-select: none;
+        }
+        #pip-box canvas { display: block; width: 100%; height: auto; }
+        #pip-box.min canvas { display: none; }
+
+        .hud-overlay-banner {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(15, 23, 42, 0.90);
+            border: 1px solid #0284c7;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.70rem;
+            font-family: monospace;
+            color: #38bdf8;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .right-sidebar {
+            width: 380px;
+            min-width: 280px;
+            max-width: 650px;
+            display: flex;
+            flex-direction: column;
+            background: #0f172a;
+            overflow: hidden;
+            height: 100%;
+        }
+
+        .map-container {
+            height: 42%;
+            position: relative;
+            border-bottom: 2px solid #1e293b;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .category-stats-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            padding: 6px 10px;
+            background: #111827;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .stat-pill {
+            background: #1e293b;
+            padding: 4px 6px;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 0.70rem;
+            font-weight: 700;
+        }
+
+        .stat-pill.human {
+            border-left: 3px solid #00ff80;
+            color: #86efac;
+        }
+
+        .stat-pill.animal {
+            border-left: 3px solid #00d7ff;
+            color: #7dd3fc;
+        }
+
+        .stat-pill.object {
+            border-left: 3px solid #a855f7;
+            color: #d8b4fe;
+        }
+
+        .targets-panel {
+            flex: 1;
+            padding: 8px 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .panel-header h4 {
+            color: #94a3b8;
+            font-size: 0.78rem;
+            letter-spacing: 0.05em;
+        }
+
+        .target-card {
+            background: #1e293b;
+            padding: 8px 10px;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            font-size: 0.82rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .target-card.human {
+            border-left: 4px solid #00ff80;
+        }
+
+        .target-card.animal {
+            border-left: 4px solid #00d7ff;
+        }
+
+        .target-card.object {
+            border-left: 4px solid #a855f7;
+        }
+
+        .cat-tag {
+            font-size: 0.65rem;
+            padding: 2px 5px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            font-weight: 800;
+            margin-right: 6px;
+        }
+
+        .tag-human {
+            background: rgba(0, 255, 128, 0.2);
+            color: #00ff80;
+        }
+
+        .tag-animal {
+            background: rgba(0, 215, 255, 0.2);
+            color: #00d7ff;
+        }
+
+        .tag-object {
+            background: rgba(168, 85, 247, 0.2);
+            color: #a855f7;
+        }
+
+        .target-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .target-coords {
+            color: #94a3b8;
+            font-size: 0.70rem;
+            font-family: monospace;
+        }
+
+        .target-conf {
+            font-weight: 800;
+            font-size: 0.90rem;
+        }
     </style>
 </head>
+
 <body>
 
     <header>
         <div class="title">
             <span>DECS C2 TACTICAL HUD</span>
+        </div>
+        <div class="header-status-group">
             <div id="loc-badge" class="badge">
                 <span class="status-dot"></span>
                 <span id="loc-text">Acquiring GPS...</span>
             </div>
+            <span id="mode-status-pill" class="mode-pill">LINK: AUTO-READY</span>
+            <span id="backend-notify" class="notify-banner">Backend ready</span>
         </div>
-        <div class="controls">
-            <!-- Dynamic Source Protocol Selector -->
-            <select id="source-type" class="source-select" onchange="renderSourceInputs()">
-                <option value="skydroid">SKYDROID REMOTE (H12/H16)</option>
-                <option value="rtmp">RTMP DRONE/MOBILE BROADCAST</option>
-                <option value="rtsp">NATIVE RTSP CAMERA/DRONE</option>
+    </header>
+
+    <div class="stream-control-bar">
+        <div class="stream-inputs-cluster">
+            <select id="source-type" class="source-select" onchange="handleModeSelectChange()">
+                <option value="auto">AUTO LINK (WIRED SCRCPY / WIRELESS)</option>
+                <option value="usbc">WIRED USB-C (SCRCPY IN-HUD)</option>
+                <option value="skydroid">WIRELESS SKYDROID (H12/H16)</option>
+                <option value="rtmp">WIRELESS RTMP BROADCAST</option>
+                <option value="rtsp">WIRELESS NATIVE RTSP</option>
                 <option value="http">HTTP / HTTPS LIVE STREAM</option>
                 <option value="custom">RAW CUSTOM URI (UDP/RTSP/RTMP)</option>
             </select>
 
-            <!-- Container for Dynamic Input Fields -->
-            <span id="dynamic-inputs" style="display: flex; gap: 6px;"></span>
+            <span id="dynamic-inputs" style="display: flex; gap: 6px; flex-wrap: wrap;"></span>
 
             <select id="filter-category" onchange="changeCategoryFilter()">
                 <option value="ALL">ALL TARGETS</option>
@@ -160,21 +545,24 @@
                 <option value="ANIMAL">ANIMALS ONLY</option>
                 <option value="OBJECT">OBJECTS ONLY</option>
             </select>
+        </div>
 
+        <div class="stream-actions-cluster">
+            <button id="btn-auto-link" class="auto-btn" onclick="autoShiftAndConnect()"
+                title="Auto-detect wired scrcpy or wireless stream and connect">Auto Link</button>
             <button id="btn-connect" onclick="toggleStream()">Connect</button>
         </div>
-    </header>
+    </div>
 
-    <!-- Top Action Ribbon for Aspect Ratio & Crop Customization -->
     <div class="top-action-ribbon">
         <div class="ribbon-group">
             <span class="ribbon-label">CROP / RATIO:</span>
-            <button class="btn-crop-preset active" onclick="setRatioPreset('fill')">FULL FILL (NO BORDERS)</button>
-            <button class="btn-crop-preset" onclick="setRatioPreset('cover')">ZOOM CROP</button>
-            <button class="btn-crop-preset" onclick="setRatioPreset('16-9')">16:9</button>
-            <button class="btn-crop-preset" onclick="setRatioPreset('4-3')">4:3</button>
-            <button class="btn-crop-preset" onclick="setRatioPreset('9-16')">9:16</button>
-            <button class="btn-crop-preset" onclick="setRatioPreset('contain')">ORIGINAL</button>
+            <button class="btn-crop-preset" onclick="setRatioPreset('fill', this)">FULL FILL</button>
+            <button class="btn-crop-preset" onclick="setRatioPreset('cover', this)">ZOOM CROP</button>
+            <button class="btn-crop-preset" onclick="setRatioPreset('16-9', this)">16:9</button>
+            <button class="btn-crop-preset" onclick="setRatioPreset('4-3', this)">4:3</button>
+            <button class="btn-crop-preset" onclick="setRatioPreset('9-16', this)">9:16</button>
+            <button class="btn-crop-preset active" onclick="setRatioPreset('contain', this)">FIT / ORIGINAL</button>
         </div>
 
         <div class="ribbon-group">
@@ -190,43 +578,53 @@
         <div class="ribbon-group">
             <div class="slider-control">
                 <span>ZOOM</span>
-                <input type="range" id="zoom-slider" min="0.5" max="2.5" step="0.05" value="1.0" oninput="applyAdjustments()">
+                <input type="range" id="zoom-slider" min="0.5" max="2.5" step="0.05" value="1.0"
+                    oninput="applyAdjustments()">
             </div>
             <div class="slider-control">
                 <span>WIDTH</span>
-                <input type="range" id="width-slider" min="50" max="160" step="1" value="100" oninput="applyAdjustments()">
+                <input type="range" id="width-slider" min="50" max="160" step="1" value="100"
+                    oninput="applyAdjustments()">
             </div>
             <button class="btn-crop-preset" onclick="resetAdjustments()">RESET</button>
         </div>
 
         <div class="ribbon-group">
             <span class="ribbon-label">RECORD DETECTED FEED:</span>
-            <input type="text" id="record-save-dir" placeholder="Save folder e.g. C:\Users\you\Videos\DECS" style="width: 260px; font-size: 0.72rem; padding: 3px 6px;">
+            <input type="text" id="record-save-dir" placeholder="Save folder e.g. C:\Users\you\Videos\DECS"
+                style="width: 220px; font-size: 0.72rem; padding: 3px 6px;">
             <button id="btn-record-start" class="btn-crop-preset" onclick="startRecording()">● RECORD</button>
             <button id="btn-record-pause" class="btn-crop-preset" onclick="pauseRecording()" disabled>PAUSE</button>
-            <button id="btn-record-resume" class="btn-crop-preset" onclick="resumeRecording()" disabled style="display:none;">RESUME</button>
+            <button id="btn-record-resume" class="btn-crop-preset" onclick="resumeRecording()" disabled
+                style="display:none;">RESUME</button>
             <button id="btn-record-stop" class="btn-crop-preset" onclick="stopRecording()" disabled>STOP</button>
             <span id="record-status" style="font-size: 0.72rem; color: #94a3b8; margin-left: 4px;">Not recording</span>
         </div>
     </div>
 
     <main id="main-container">
-        <!-- Live Video Stage -->
         <div id="video-pane" class="video-stage">
-            <div id="hud-banner" class="hud-overlay-banner">VIEWPORT: READY | SUB-20MS</div>
-            <div id="video-placeholder" style="color: #64748b; font-size: 0.9rem;">Stream Disconnected</div>
-            
+            <div id="hud-banner" class="hud-overlay-banner">VIEWPORT: READY | ULTRA-LOW LATENCY</div>
+            <div id="video-placeholder" style="color: #64748b; font-size: 0.9rem; text-align: center; padding: 16px;">
+                Stream Disconnected — Click Auto Link or Connect</div>
+
+            <div id="pip-box" title="Raw wired USB-C feed (what the detector is analysing)">
+                <div class="pip-title" onclick="document.getElementById('pip-box').classList.toggle('min')">
+                    <span>USB-C LIVE FEED</span><span>&#9662;</span></div>
+                <canvas id="pip-canvas" width="320" height="180"></canvas>
+            </div>
+
             <div id="viewport-wrapper" class="viewport-wrapper">
                 <canvas id="video-canvas"></canvas>
             </div>
         </div>
 
-        <!-- Draggable Resizer -->
         <div id="drag-resizer" class="resizer"></div>
 
-        <!-- Radar & Target Sidebar -->
         <div id="sidebar-pane" class="right-sidebar">
-            <div class="map-container"><div id="map"></div></div>
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
             <div class="category-stats-bar">
                 <div class="stat-pill human">HUMANS: <span id="count-humans">0</span></div>
                 <div class="stat-pill animal">ANIMALS: <span id="count-animals">0</span></div>
@@ -235,7 +633,8 @@
             <div class="targets-panel" style="margin-bottom: 8px;">
                 <div class="panel-header">
                     <h4>TARGET LOCK</h4>
-                    <span id="target-lock-status" style="font-size: 0.72rem; color: #94a3b8; font-weight: 700;">Inactive</span>
+                    <span id="target-lock-status"
+                        style="font-size: 0.72rem; color: #94a3b8; font-weight: 700;">Inactive</span>
                 </div>
                 <div style="display:flex; flex-direction:column; gap:6px; padding: 6px 2px;">
                     <span style="font-size: 0.68rem; color: #64748b;">
@@ -246,7 +645,8 @@
                     </span>
                     <input type="file" id="target-image-input" accept="image/*" style="font-size: 0.72rem;">
                     <div style="display:flex; gap:6px;">
-                        <button class="btn-crop-preset" onclick="setTargetLock()" style="flex:1;">SEARCH FOR THIS TARGET</button>
+                        <button class="btn-crop-preset" onclick="setTargetLock()" style="flex:1;">SEARCH FOR THIS
+                            TARGET</button>
                         <button class="btn-crop-preset" onclick="clearTargetLock()" style="flex:1;">CLEAR LOCK</button>
                     </div>
                 </div>
@@ -255,7 +655,8 @@
             <div class="targets-panel">
                 <div class="panel-header">
                     <h4>TARGET IDENTIFICATION LOG</h4>
-                    <span id="target-count" style="font-size: 0.75rem; color: #38bdf8; font-weight: 700;">0 Visible</span>
+                    <span id="target-count" style="font-size: 0.75rem; color: #38bdf8; font-weight: 700;">0
+                        Visible</span>
                 </div>
                 <div id="targets-list"></div>
             </div>
@@ -264,16 +665,20 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        let map, hostMarker, isConnected = false;
+        let map, hostMarker, isConnected = false, isSwitching = false;
         let markers = [];
         let currentLat = 17.0253;
         let currentLon = 81.7779;
         let currentRotation = 0;
-        
+        let systemInfoCache = null;
+
         let videoSocket = null;
         let telemetrySocket = null;
+        let decodingFrame = false;
         const canvas = document.getElementById('video-canvas');
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
         const COLOR_MAP = {
             'HUMAN': '#00ff80',
@@ -281,15 +686,71 @@
             'OBJECT': '#a855f7'
         };
 
-        // Render input controls matching selected feed type
+        function notifyUI(message, tone = 'info') {
+            const el = document.getElementById('backend-notify');
+            const ph = document.getElementById('video-placeholder');
+            if (el) {
+                el.innerText = message;
+                el.title = message;
+                el.className = 'notify-banner' + (tone === 'warn' ? ' warn' : tone === 'ok' ? ' ok' : '');
+            }
+            if (!isConnected && ph && message) {
+                ph.innerText = message;
+            }
+        }
+
+        function setModeBadge(text) {
+            const pill = document.getElementById('mode-status-pill');
+            if (pill) pill.innerText = text;
+        }
+
+        function applyBackendNotification(payload) {
+            if (!payload || typeof payload !== 'object') return;
+            const msg = payload.message || payload.notification || payload.event || '';
+            const tone = payload.level === 'warning' || payload.level === 'warn'
+                ? 'warn'
+                : payload.level === 'success' || payload.level === 'ok'
+                    ? 'ok'
+                    : 'info';
+            if (msg) notifyUI(msg, tone);
+
+            const shiftedMode = payload.switched_to || payload.active_mode || payload.mode;
+            if (shiftedMode) {
+                const normalized = String(shiftedMode).toLowerCase();
+                setModeBadge(`MODE: ${normalized.toUpperCase()}`);
+                const sel = document.getElementById('source-type');
+                if (sel && sel.value !== 'auto' && sel.querySelector(`option[value="${normalized}"]`) && !isConnected) {
+                    sel.value = normalized;
+                    renderSourceInputs();
+                }
+            }
+
+            if (payload.stream_stopped || payload.status === 'DISCONNECTED') {
+                if (isConnected) {
+                    handleRemoteDisconnect();
+                }
+            }
+        }
+
         function renderSourceInputs() {
             const type = document.getElementById('source-type').value;
             const container = document.getElementById('dynamic-inputs');
             container.innerHTML = '';
 
-            if (type === 'skydroid') {
+            if (type === 'auto') {
                 container.innerHTML = `
-                    <select id="skydroid-preset" style="width: 220px;">
+                    <input type="text" id="auto-fallback-url" value="" placeholder="Wireless URI (optional - blank = auto-scan MediaMTX/Skydroid)" style="width: 215px;">
+                `;
+            } else if (type === 'usbc') {
+                container.innerHTML = `
+                    <input type="text" id="usbc-serial" placeholder="ADB Serial (auto)" style="width: 120px;">
+                    <input type="text" id="usbc-relay-url" placeholder="Relay URI (optional)" style="width: 185px;">
+                    <input type="number" id="usbc-max-size" value="1280" min="320" max="2560" style="width: 68px;" title="scrcpy max resolution">
+                    <input type="number" id="usbc-max-fps" value="30" min="5" max="120" style="width: 55px;" title="scrcpy max FPS">
+                `;
+            } else if (type === 'skydroid') {
+                container.innerHTML = `
+                    <select id="skydroid-preset" style="width: 245px;">
                         <option value="rtsp://192.168.144.108:554/live/ch0">Skydroid H12/H16 (192.168.144.108:554/live/ch0)</option>
                         <option value="rtsp://192.168.43.1:8554/fpv">Skydroid Hotspot (192.168.43.1:8554/fpv)</option>
                         <option value="udp://127.0.0.1:12345">Skydroid UDP Relay (127.0.0.1:12345)</option>
@@ -297,30 +758,38 @@
                 `;
             } else if (type === 'rtmp') {
                 container.innerHTML = `
-                    <input type="text" id="stream-ip" placeholder="LAN IP" style="width: 105px;">
-                    <input type="number" id="stream-port" value="1935" style="width: 55px;">
-                    <input type="text" id="stream-path" value="live/drone1" style="width: 90px;">
+                    <input type="text" id="stream-ip" placeholder="LAN IP" style="width: 110px;">
+                    <input type="number" id="stream-port" value="1935" style="width: 62px;">
+                    <input type="text" id="stream-path" value="live/drone1" style="width: 95px;">
                 `;
-                fetch('/api/system/info').then(r => r.json()).then(d => {
+                if (systemInfoCache && systemInfoCache.ip) {
                     const el = document.getElementById('stream-ip');
-                    if (el) el.value = d.ip;
-                });
+                    if (el) el.value = systemInfoCache.ip;
+                }
             } else if (type === 'rtsp') {
                 container.innerHTML = `
-                    <input type="text" id="rtsp-url" placeholder="rtsp://camera-ip:554/stream" style="width: 230px;">
+                    <input type="text" id="rtsp-url" value="rtsp://127.0.0.1:8554/live/drone1" placeholder="rtsp://camera-ip:554/stream" style="width: 240px;">
                 `;
             } else if (type === 'http') {
                 container.innerHTML = `
-                    <input type="text" id="http-url" placeholder="http://drone-ip:8080/stream.mjpg" style="width: 230px;">
+                    <input type="text" id="http-url" placeholder="http://drone-ip:8080/stream.mjpg" style="width: 240px;">
                 `;
             } else {
                 container.innerHTML = `
-                    <input type="text" id="custom-uri" placeholder="udp://@:14550 or rtmp://... or rtsp://..." style="width: 240px;">
+                    <input type="text" id="custom-uri" placeholder="udp://@:14550 or rtmp://... or rtsp://..." style="width: 250px;">
                 `;
             }
         }
 
-        // --- Draggable Split Divider ---
+        async function handleModeSelectChange() {
+            renderSourceInputs();
+            const mode = document.getElementById('source-type').value;
+            setModeBadge(`MODE: ${mode.toUpperCase()}`);
+            if (isConnected) {
+                await connectStream(mode);
+            }
+        }
+
         const resizer = document.getElementById('drag-resizer');
         const sidebar = document.getElementById('sidebar-pane');
         let isDragging = false;
@@ -348,40 +817,39 @@
             }
         });
 
-        // --- Top Aspect Ratio & Custom Crop Engine ---
-        function setRatioPreset(preset) {
-            document.querySelectorAll('.btn-crop-preset').forEach(b => b.classList.remove('active'));
-            if (event && event.target) event.target.classList.add('active');
+        function setRatioPreset(preset, btnEl = null) {
+            document.querySelectorAll('.top-action-ribbon .btn-crop-preset').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
 
             if (preset === 'fill') {
-                canvas.style.setProperty('object-fit', 'fill', 'important');
-                canvas.style.setProperty('width', '100%', 'important');
-                canvas.style.setProperty('height', '100%', 'important');
+                canvas.style.objectFit = 'fill';
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
                 canvas.style.aspectRatio = 'unset';
             } else if (preset === 'cover') {
-                canvas.style.setProperty('object-fit', 'cover', 'important');
-                canvas.style.setProperty('width', '100%', 'important');
-                canvas.style.setProperty('height', '100%', 'important');
+                canvas.style.objectFit = 'cover';
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
                 canvas.style.aspectRatio = 'unset';
             } else if (preset === '16-9') {
-                canvas.style.setProperty('object-fit', 'fill', 'important');
-                canvas.style.setProperty('width', '100%', 'important');
-                canvas.style.setProperty('height', 'auto', 'important');
+                canvas.style.objectFit = 'fill';
+                canvas.style.width = '100%';
+                canvas.style.height = 'auto';
                 canvas.style.aspectRatio = '16 / 9';
             } else if (preset === '4-3') {
-                canvas.style.setProperty('object-fit', 'fill', 'important');
-                canvas.style.setProperty('width', 'auto', 'important');
-                canvas.style.setProperty('height', '100%', 'important');
+                canvas.style.objectFit = 'fill';
+                canvas.style.width = 'auto';
+                canvas.style.height = '100%';
                 canvas.style.aspectRatio = '4 / 3';
             } else if (preset === '9-16') {
-                canvas.style.setProperty('object-fit', 'fill', 'important');
-                canvas.style.setProperty('width', 'auto', 'important');
-                canvas.style.setProperty('height', '100%', 'important');
+                canvas.style.objectFit = 'fill';
+                canvas.style.width = 'auto';
+                canvas.style.height = '100%';
                 canvas.style.aspectRatio = '9 / 16';
-            } else if (preset === 'contain') {
-                canvas.style.setProperty('object-fit', 'contain', 'important');
-                canvas.style.setProperty('width', 'auto', 'important');
-                canvas.style.setProperty('height', 'auto', 'important');
+            } else {
+                canvas.style.objectFit = 'contain';
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
                 canvas.style.aspectRatio = 'unset';
             }
             resetAdjustments();
@@ -404,7 +872,7 @@
         async function updateOrientation() {
             currentRotation = parseInt(document.getElementById('feed-rotate').value);
             document.getElementById('hud-banner').innerText = `VIEWPORT: CUSTOM | ${currentRotation}° ALIGNED`;
-            
+
             await fetch('/api/stream/orientation', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -418,14 +886,19 @@
 
                 const res = await fetch('/api/system/info');
                 const data = await res.json();
+                systemInfoCache = data;
 
                 const ipInput = document.getElementById('stream-ip');
-                if (ipInput) ipInput.value = data.ip;
+                if (ipInput && data.ip) ipInput.value = data.ip;
 
                 if (data.latitude && data.longitude) {
                     currentLat = data.latitude;
                     currentLon = data.longitude;
                     document.getElementById('loc-text').innerText = `GPS (Network): ${currentLat.toFixed(5)}, ${currentLon.toFixed(5)}`;
+                }
+
+                if (data.active_mode) {
+                    setModeBadge(`MODE: ${String(data.active_mode).toUpperCase()}`);
                 }
 
                 map = L.map('map', { attributionControl: false }).setView([currentLat, currentLon], 17);
@@ -437,8 +910,15 @@
 
                 requestHighPrecisionGPS();
                 initTelemetrySocket();
+
+                if (data.is_streaming) {
+                    setConnectedUiState(true, data.active_mode || 'stream');
+                    connectVideoSocket();
+                    notifyUI(`Attached to active ${String(data.active_mode || 'stream').toUpperCase()} feed`, 'ok');
+                }
             } catch (err) {
                 console.error("Init error:", err);
+                notifyUI("Backend unreachable — retrying telemetry", 'warn');
             }
         }
 
@@ -486,60 +966,175 @@
             }
         }
 
+        let telemetryRetry = 1000;
+        function setHud(text) {
+            const banner = document.getElementById('hud-banner');
+            if (banner) banner.innerText = text;
+        }
+        function showStats(st) {
+            if (!st || !st.state || st.state === 'idle') return;
+            const age = st.age_ms == null ? '-' : st.age_ms + 'ms';
+            setHud(`${String(st.state).toUpperCase()}${st.status ? ' (' + String(st.status).slice(0, 38) + ')' : ''} | IN ${st.cap_fps}fps | AI ${st.ai_fps}fps (${st.infer_ms}ms) | AGE ${age} | TARGETS ${st.detections} | AI:${st.ai}`);
+        }
+
         function initTelemetrySocket() {
             const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
             telemetrySocket = new WebSocket(`${wsProto}//${location.host}/ws/telemetry`);
-
+            telemetrySocket.onopen = () => { telemetryRetry = 1000; };
             telemetrySocket.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                if (data.type === 'detection' && Array.isArray(data.targets)) {
-                    updateDetections(data.targets);
+                let data;
+                try { data = JSON.parse(event.data); } catch (e) { return; }
+                if (data.type === 'stats') {
+                    if (!isConnected) return;
+                    showStats(data.stats);
+                } else if (data.type === 'notification' || data.type === 'mode_change' || data.type === 'link_status') {
+                    applyBackendNotification(data);
                 }
             };
-            telemetrySocket.onclose = () => setTimeout(initTelemetrySocket, 2000);
+            telemetrySocket.onclose = () => {
+                setTimeout(initTelemetrySocket, telemetryRetry);
+                telemetryRetry = Math.min(5000, telemetryRetry * 1.5);
+            };
+            telemetrySocket.onerror = () => { try { telemetrySocket.close(); } catch (e) { } };
         }
 
+        let videoRetry = 400;
         function connectVideoSocket() {
             const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            if (videoSocket && (videoSocket.readyState === WebSocket.OPEN || videoSocket.readyState === WebSocket.CONNECTING)) {
+                return;
+            }
             videoSocket = new WebSocket(`${wsProto}//${location.host}/ws/video`);
-            videoSocket.binaryType = 'blob';
+            videoSocket.binaryType = 'arraybuffer';
+            videoSocket.onopen = () => { videoRetry = 400; };
 
+            // Packet = [u32 BE header length][header JSON][JPEG]. Targets in the header
+            // belong to THIS jpeg, so canvas / list / counts / map update together.
             videoSocket.onmessage = async (event) => {
-                const bitmap = await createImageBitmap(event.data);
-                if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
-                    canvas.width = bitmap.width;
-                    canvas.height = bitmap.height;
+                if (decodingFrame) return;   // latest-wins: drop while busy
+                decodingFrame = true;
+                try {
+                    const buf = event.data;
+                    const hlen = new DataView(buf).getUint32(0, false);
+                    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
+                    const pipLen = header.pip || 0;
+                    const mainEnd = buf.byteLength - pipLen;
+                    const bitmap = await createImageBitmap(new Blob([new Uint8Array(buf, 4 + hlen, mainEnd - (4 + hlen))], { type: 'image/jpeg' }));
+                    const pipBox = document.getElementById('pip-box');
+                    if (pipLen > 0 && isConnected) {
+                        const pbmp = await createImageBitmap(new Blob([new Uint8Array(buf, mainEnd, pipLen)], { type: 'image/jpeg' }));
+                        const pc = document.getElementById('pip-canvas');
+                        if (pc.width !== pbmp.width || pc.height !== pbmp.height) { pc.width = pbmp.width; pc.height = pbmp.height; }
+                        pc.getContext('2d').drawImage(pbmp, 0, 0);
+                        pbmp.close();
+                        pipBox.style.display = 'block';
+                    } else {
+                        pipBox.style.display = 'none';
+                    }
+                    if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+                        canvas.width = bitmap.width;
+                        canvas.height = bitmap.height;
+                    }
+                    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                    bitmap.close();
+                    if (isConnected) {
+                        updateDetections(header.targets || []);
+                        showStats(header.stats);
+                    }
+                } catch (e) {
+                    console.warn('frame error', e);
+                } finally {
+                    decodingFrame = false;
                 }
-                ctx.drawImage(bitmap, 0, 0);
-                bitmap.close();
             };
 
             videoSocket.onclose = () => {
-                if (isConnected) setTimeout(connectVideoSocket, 1000);
+                videoSocket = null;
+                decodingFrame = false;
+                if (isConnected) {
+                    setTimeout(connectVideoSocket, videoRetry);
+                    videoRetry = Math.min(3000, videoRetry * 1.5);
+                }
             };
+            videoSocket.onerror = () => { try { videoSocket.close(); } catch (e) { } };
         }
 
-        async function toggleStream() {
+        function setConnectedUiState(connected, activeModeLabel = '') {
             const btn = document.getElementById('btn-connect');
             const placeholder = document.getElementById('video-placeholder');
+            isConnected = connected;
 
-            if (!isConnected) {
-                const sourceType = document.getElementById('source-type').value;
-                let payload = { source_type: sourceType };
-
-                if (sourceType === 'skydroid') {
-                    payload.url = document.getElementById('skydroid-preset').value;
-                } else if (sourceType === 'rtmp') {
-                    payload.ip = document.getElementById('stream-ip').value.trim();
-                    payload.port = parseInt(document.getElementById('stream-port').value.trim());
-                    payload.path = document.getElementById('stream-path').value.trim();
-                } else if (sourceType === 'rtsp') {
-                    payload.url = document.getElementById('rtsp-url').value.trim();
-                } else if (sourceType === 'http') {
-                    payload.url = document.getElementById('http-url').value.trim();
-                } else {
-                    payload.url = document.getElementById('custom-uri').value.trim();
+            if (connected) {
+                btn.innerText = "Disconnect";
+                btn.classList.add("disconnect");
+                placeholder.style.display = 'none';
+                canvas.style.display = 'block';
+                if (activeModeLabel) setModeBadge(`MODE: ${String(activeModeLabel).toUpperCase()}`);
+            } else {
+                btn.innerText = "Connect";
+                btn.classList.remove("disconnect");
+                if (videoSocket) {
+                    try { videoSocket.close(); } catch (e) { }
+                    videoSocket = null;
                 }
+                decodingFrame = false;
+                canvas.style.display = 'none';
+                const pb = document.getElementById('pip-box'); if (pb) pb.style.display = 'none';
+                placeholder.style.display = 'block';
+                clearDetections();
+                resetRecordingUI();
+            }
+        }
+
+        function handleRemoteDisconnect() {
+            setConnectedUiState(false);
+            notifyUI("Stream disconnected by backend", 'warn');
+        }
+
+        function buildConnectPayload(overrideMode = null) {
+            const selected = overrideMode || document.getElementById('source-type').value;
+            let payload = {
+                source_type: selected,
+                mode: selected,
+                low_latency: true
+            };
+
+            if (selected === 'auto') {
+                const fbEl = document.getElementById('auto-fallback-url');
+                payload.url = fbEl ? fbEl.value.trim() : '';
+                payload.auto_detect = true;
+            } else if (selected === 'usbc') {
+                const serialEl = document.getElementById('usbc-serial');
+                const relayEl = document.getElementById('usbc-relay-url');
+                const sizeEl = document.getElementById('usbc-max-size');
+                const fpsEl = document.getElementById('usbc-max-fps');
+                payload.serial = serialEl ? serialEl.value.trim() : '';
+                payload.url = relayEl ? relayEl.value.trim() : '';
+                payload.max_size = sizeEl ? parseInt(sizeEl.value, 10) || 960 : 960;
+                payload.max_fps = fpsEl ? parseInt(fpsEl.value, 10) || 30 : 30;
+            } else if (selected === 'skydroid') {
+                payload.url = document.getElementById('skydroid-preset').value;
+            } else if (selected === 'rtmp') {
+                payload.ip = document.getElementById('stream-ip').value.trim();
+                payload.port = parseInt(document.getElementById('stream-port').value.trim(), 10);
+                payload.path = document.getElementById('stream-path').value.trim();
+            } else if (selected === 'rtsp') {
+                payload.url = document.getElementById('rtsp-url').value.trim();
+            } else if (selected === 'http') {
+                payload.url = document.getElementById('http-url').value.trim();
+            } else {
+                payload.url = document.getElementById('custom-uri').value.trim();
+            }
+
+            return payload;
+        }
+
+        async function connectStream(overrideMode = null) {
+            if (isSwitching) return;
+            isSwitching = true;
+            try {
+                const payload = buildConnectPayload(overrideMode);
+                notifyUI(`Switching to ${payload.source_type.toUpperCase()}...`, 'info');
 
                 const res = await fetch('/api/stream/connect', {
                     method: 'POST',
@@ -548,33 +1143,54 @@
                 });
 
                 if (res.ok) {
-                    btn.innerText = "Disconnect";
-                    btn.classList.add("disconnect");
-                    isConnected = true;
-                    placeholder.style.display = 'none';
-                    canvas.style.display = 'block';
+                    const data = await res.json();
+                    const resolvedMode = data.mode || data.active_mode || payload.source_type;
+                    const sel = document.getElementById('source-type');
+                    if (sel && sel.querySelector(`option[value="${resolvedMode}"]`)) {
+                        sel.value = resolvedMode;
+                        renderSourceInputs();
+                    }
+                    setConnectedUiState(true, resolvedMode);
                     connectVideoSocket();
+                    notifyUI(data.message || `Connected via ${String(resolvedMode).toUpperCase()}`, 'ok');
+                } else {
+                    let detail = 'Connection failed - check link or URI';
+                    try { const err = await res.json(); if (err.detail) detail = err.detail; } catch (e) { }
+                    setConnectedUiState(false);
+                    notifyUI(detail, 'warn');
+                    const ph = document.getElementById('video-placeholder');
+                    if (ph) ph.innerText = detail;
                 }
-            } else {
-                await fetch('/api/stream/disconnect', { method: 'POST' });
-                btn.innerText = "Connect";
-                btn.classList.remove("disconnect");
-                isConnected = false;
-
-                if (videoSocket) {
-                    videoSocket.close();
-                    videoSocket = null;
-                }
-                canvas.style.display = 'none';
-                placeholder.style.display = 'block';
-                clearDetections();
-                resetRecordingUI(); // server auto-stops any active recording on disconnect
+            } catch (e) {
+                setConnectedUiState(false);
+                notifyUI('Backend unreachable - is uvicorn running?', 'warn');
+            } finally {
+                isSwitching = false;
             }
         }
 
-        // -----------------------------------------------------------------
-        // Recording controls -- records the DETECTED (annotated) feed only.
-        // -----------------------------------------------------------------
+        async function disconnectStream(showNotice = true) {
+            await fetch('/api/stream/disconnect', { method: 'POST' });
+            setConnectedUiState(false);
+            if (showNotice) notifyUI("Stream disconnected", 'info');
+        }
+
+        async function autoShiftAndConnect() {
+            const sel = document.getElementById('source-type');
+            sel.value = 'auto';
+            renderSourceInputs();
+            notifyUI("Auto-scanning wired scrcpy & wireless streams...", 'info');
+            await connectStream('auto');
+        }
+
+        async function toggleStream() {
+            if (!isConnected) {
+                await connectStream();
+            } else {
+                await disconnectStream(true);
+            }
+        }
+
         function resetRecordingUI() {
             document.getElementById('btn-record-start').disabled = false;
             document.getElementById('btn-record-start').style.display = 'inline-block';
@@ -639,10 +1255,6 @@
             }
         }
 
-        // -----------------------------------------------------------------
-        // Target lock -- upload a reference image, narrow detection down to
-        // that specific target only.
-        // -----------------------------------------------------------------
         async function setTargetLock() {
             const input = document.getElementById('target-image-input');
             const statusEl = document.getElementById('target-lock-status');
@@ -741,4 +1353,5 @@
         window.onload = initSystem;
     </script>
 </body>
+
 </html>
